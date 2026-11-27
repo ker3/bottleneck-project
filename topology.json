@@ -1,0 +1,14 @@
+{
+  "description": "Bottleneck lab. Must match setup.sh; `bottleneck.py check` compares the two.",
+  "nodes": {
+    "h1": {"role": "host", "ip": "10.0.1.10"},
+    "h2": {"role": "host", "ip": "10.0.1.20"},
+    "h3": {"role": "host", "ip": "10.0.2.10"},
+    "r1": {"role": "router"}
+  },
+  "links": [
+    {"a": "h1", "a_if": "h1-eth0", "b": "r1", "b_if": "r1-h1", "rate_mbit": 100},
+    {"a": "h2", "a_if": "h2-eth0", "b": "r1", "b_if": "r1-h2", "rate_mbit": 50},
+    {"a": "r1", "a_if": "r1-h3", "b": "h3", "b_if": "h3-eth0", "rate_mbit": 20}
+  ]
+}
