@@ -1,5 +1,10 @@
 """Unit tests for the graph model and prediction. No root, no network needed.
 
+Two kinds of tests:
+  - LAB tests use topology.json (all links equal, like the interview).
+  - MODEL tests use a small made-up network with different speeds, so the
+    prediction logic is tested even if the lab is reconfigured.
+
 Run: python3 -m pytest -q
 """
 import pathlib
@@ -11,31 +16,76 @@ SPEC = pathlib.Path(__file__).parent.parent / "topology.json"
 
 
 @pytest.fixture
-def topo():
+def lab():
     return Topology.load(SPEC)
+
+
+@pytest.fixture
+def mixed():
+    """Same shape as the lab, but with different speeds: 100 / 50 / 20."""
+    return Topology({
+        "nodes": {"h1": {}, "h2": {}, "h3": {}, "r1": {}},
+        "links": [
+            {"a": "h1", "a_if": "h1-eth0", "b": "r1", "b_if": "r1-h1", "rate_mbit": 100},
+            {"a": "h2", "a_if": "h2-eth0", "b": "r1", "b_if": "r1-h2", "rate_mbit": 50},
+            {"a": "r1", "a_if": "r1-h3", "b": "h3", "b_if": "h3-eth0", "rate_mbit": 20},
+        ],
+    })
 
 
 # --- Path finding (BFS) ---
 
-def test_path_across_router(topo):
-    assert topo.path("h1", "h3") == ["h1", "r1", "h3"]
+def test_path_across_router(lab):
+    assert lab.path("h1", "h3") == ["h1", "r1", "h3"]
 
-def test_path_same_subnet(topo):
-    assert topo.path("h1", "h2") == ["h1", "r1", "h2"]
+def test_path_same_subnet(lab):
+    assert lab.path("h1", "h2") == ["h1", "r1", "h2"]
 
-def test_path_to_self(topo):
-    assert topo.path("h1", "h1") == ["h1"]
+def test_path_to_self(lab):
+    assert lab.path("h1", "h1") == ["h1"]
 
-def test_unknown_node_raises(topo):
+def test_unknown_node_raises(lab):
     with pytest.raises(ValueError):
-        topo.path("h1", "h9")
+        lab.path("h1", "h9")
 
 def test_no_path_returns_none():
     t = Topology({"nodes": {"a": {}, "b": {}}, "links": []})
     assert t.path("a", "b") is None
 
 
-# --- Single flow: the bottleneck is the slowest link on the path ---
+# --- LAB: all links equal ---
+
+def test_lab_links_are_all_equal(lab):
+    assert {l.rate_mbit for l in lab.links} == {100}
+
+@pytest.mark.parametrize("src,dst", [("h1", "h3"), ("h3", "h1"), ("h1", "h2"), ("h2", "h3")])
+def test_lab_single_flow_gets_full_rate(lab, src, dst):
+    # With equal links, one flow is limited only by the common link speed.
+    # Which link to REPORT as the bottleneck is an open decision (all are equal),
+    # so this test deliberately checks only the rate.
+    [p] = predict(lab, [(src, dst)])
+    assert p.rate_mbit == pytest.approx(100)
+
+def test_lab_fan_in_halves_the_link_into_h3(lab):
+    # The interview question: two senders, one link into the receiver.
+    a, b = predict(lab, [("h1", "h3"), ("h2", "h3")])
+    assert a.rate_mbit == pytest.approx(50) and b.rate_mbit == pytest.approx(50)
+    assert a.bottleneck == b.bottleneck == "r1-h3"
+    assert a.shared_by == 2
+
+def test_lab_two_flows_from_one_sender_share_its_link(lab):
+    # h1 -> h3 and h1 -> h2 both leave through h1's own link.
+    a, b = predict(lab, [("h1", "h3"), ("h1", "h2")])
+    assert a.rate_mbit == pytest.approx(50) and b.rate_mbit == pytest.approx(50)
+    assert a.bottleneck == b.bottleneck == "h1-r1"
+
+def test_lab_opposite_directions_do_not_share(lab):
+    # Full duplex: h1 -> h3 and h3 -> h1 use different directions of each link.
+    a, b = predict(lab, [("h1", "h3"), ("h3", "h1")])
+    assert a.rate_mbit == pytest.approx(100) and b.rate_mbit == pytest.approx(100)
+
+
+# --- MODEL: different speeds ---
 
 @pytest.mark.parametrize("src,dst,rate,link", [
     ("h1", "h3", 20, "r1-h3"),
@@ -43,35 +93,23 @@ def test_no_path_returns_none():
     ("h1", "h2", 50, "h2-r1"),
     ("h2", "h3", 20, "r1-h3"),
 ])
-def test_single_flow(topo, src, dst, rate, link):
-    [p] = predict(topo, [(src, dst)])
+def test_model_single_flow_is_slowest_link(mixed, src, dst, rate, link):
+    [p] = predict(mixed, [(src, dst)])
     assert p.rate_mbit == pytest.approx(rate)
     assert p.bottleneck == link
     assert p.shared_by == 1
 
-
-# --- Several flows at once ---
-
-def test_fan_in_splits_shared_link(topo):
-    # h1 and h2 both send to h3: they share r1->h3 (20 Mbit), 10 each.
-    a, b = predict(topo, [("h1", "h3"), ("h2", "h3")])
+def test_model_fan_in_splits_shared_link(mixed):
+    a, b = predict(mixed, [("h1", "h3"), ("h2", "h3")])
     assert a.rate_mbit == pytest.approx(10) and b.rate_mbit == pytest.approx(10)
-    assert a.bottleneck == b.bottleneck == "r1-h3"
-    assert a.shared_by == 2
 
-def test_shared_link_with_spare_capacity(topo):
-    # Both flows leave through h1's 100 Mbit link, but 20 + 50 < 100,
-    # so neither slows the other down.
-    to_h3, to_h2 = predict(topo, [("h1", "h3"), ("h1", "h2")])
+def test_model_shared_link_with_spare_capacity(mixed):
+    # Both leave through h1's 100 Mbit link, but 20 + 50 < 100: no slowdown.
+    to_h3, to_h2 = predict(mixed, [("h1", "h3"), ("h1", "h2")])
     assert to_h3.rate_mbit == pytest.approx(20)
     assert to_h2.rate_mbit == pytest.approx(50)
 
-def test_opposite_directions_do_not_share(topo):
-    # Full duplex: h1->h3 and h3->h1 use different directions of r1-h3.
-    a, b = predict(topo, [("h1", "h3"), ("h3", "h1")])
-    assert a.rate_mbit == pytest.approx(20) and b.rate_mbit == pytest.approx(20)
-
-def test_max_min_gives_leftover_to_unconstrained_flow():
+def test_model_max_min_gives_leftover_to_unconstrained_flow():
     # x is limited to 10 by its own link, so y gets the rest of the shared 100.
     t = Topology({
         "nodes": {"x": {}, "y": {}, "s": {}, "d": {}},
@@ -88,9 +126,9 @@ def test_max_min_gives_leftover_to_unconstrained_flow():
 
 # --- Spec consistency and input parsing ---
 
-def test_every_link_endpoint_is_a_known_node(topo):
-    for link in topo.links:
-        assert link.a in topo.nodes and link.b in topo.nodes
+def test_every_link_endpoint_is_a_known_node(lab):
+    for link in lab.links:
+        assert link.a in lab.nodes and link.b in lab.nodes
 
 def test_parse_flow():
     assert parse_flow("h1:h3") == ("h1", "h3")

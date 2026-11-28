@@ -19,7 +19,7 @@ python3 bottleneck.py check || { echo "Lab does not match spec; stopping."; exit
 scenario 1-single-h1-h3         --flow h1:h3
 scenario 2-single-h1-h2         --flow h1:h2
 scenario 3-fan-in-h1h2-to-h3    --flow h1:h3 --flow h2:h3
-scenario 4-shared-uplink-spare  --flow h1:h3 --flow h1:h2
+scenario 4-shared-source-link  --flow h1:h3 --flow h1:h2
 
 # Faults on r1->h3: these should FAIL and name r1-h3
 ./inject_fault.sh degrade >/dev/null

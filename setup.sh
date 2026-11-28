@@ -2,8 +2,13 @@
 # Builds the bottleneck lab on one Linux host.
 #
 #  h1 10.0.1.10 ──100 Mbit──┐
-#                           r1 ──20 Mbit── h3 10.0.2.10
-#  h2 10.0.1.20 ──50 Mbit───┘
+#                           r1 ──100 Mbit── h3 10.0.2.10
+#  h2 10.0.1.20 ──100 Mbit──┘
+#
+#  All links are equal, as in the interview question (1G there, scaled 1:10
+#  here because a laptop can't shape virtual links reliably at 1G).
+#  Two links lead into r1 but only one leads out to h3, so h1 and h2
+#  sending to h3 at the same time must share that one link (fan-in).
 #
 #  h1, h2 and r1's bridge share 10.0.1.0/24. r1 routes to 10.0.2.0/24.
 #  Each box is a network namespace: its own interfaces, IPs and routes.
@@ -63,8 +68,9 @@ ip netns exec h3 ip route add default via 10.0.2.1
 ip netns exec r1 sysctl -qw net.ipv4.ip_forward=1
 
 # --- 7. Link speeds, both ends of every cable ---
-shape h1 h1-eth0 100mbit; shape r1 r1-h1 100mbit
-shape h2 h2-eth0 50mbit;  shape r1 r1-h2 50mbit
-shape h3 h3-eth0 20mbit;  shape r1 r1-h3 20mbit
+RATE=100mbit
+shape h1 h1-eth0 $RATE; shape r1 r1-h1 $RATE
+shape h2 h2-eth0 $RATE; shape r1 r1-h2 $RATE
+shape h3 h3-eth0 $RATE; shape r1 r1-h3 $RATE
 
 echo "Lab is up."
