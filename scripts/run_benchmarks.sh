@@ -1,7 +1,7 @@
 #!/bin/bash
 # Reproducible benchmark: every scenario from a freshly built lab.
 # Writes one JSON per scenario to results/, then results/RESULTS.md.
-# Takes about 5 minutes.  Run: sudo ./scripts/run_benchmarks.sh
+# Run: sudo ./scripts/run_benchmarks.sh
 cd "$(dirname "$0")/.."
 mkdir -p results
 rm -f results/*.json

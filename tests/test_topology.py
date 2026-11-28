@@ -59,39 +59,40 @@ def test_lab_links_are_all_equal(lab):
     assert {l.rate_mbit for l in lab.links} == {100}
 
 @pytest.mark.parametrize("src,dst", [("h1", "h3"), ("h3", "h1"), ("h1", "h2"), ("h2", "h3")])
-def test_lab_single_flow_gets_full_rate(lab, src, dst):
-    # With equal links, one flow is limited only by the common link speed.
-    # Which link to REPORT as the bottleneck is an open decision (all are equal),
-    # so this test deliberately checks only the rate.
+def test_lab_single_flow_gets_full_rate_and_no_single_bottleneck(lab, src, dst):
+    # Decision: when all links on the path are equal, naming one of them would be
+    # arbitrary and misleading, so the tool reports no single bottleneck.
     [p] = predict(lab, [(src, dst)])
     assert p.rate_mbit == pytest.approx(100)
+    assert p.bottleneck is None
 
 def test_lab_fan_in_halves_the_link_into_h3(lab):
     # The interview question: two senders, one link into the receiver.
     a, b = predict(lab, [("h1", "h3"), ("h2", "h3")])
     assert a.rate_mbit == pytest.approx(50) and b.rate_mbit == pytest.approx(50)
-    assert a.bottleneck == b.bottleneck == "r1-h3"
+    assert a.bottleneck == b.bottleneck == "r1->h3"
     assert a.shared_by == 2
 
 def test_lab_two_flows_from_one_sender_share_its_link(lab):
     # h1 -> h3 and h1 -> h2 both leave through h1's own link.
     a, b = predict(lab, [("h1", "h3"), ("h1", "h2")])
     assert a.rate_mbit == pytest.approx(50) and b.rate_mbit == pytest.approx(50)
-    assert a.bottleneck == b.bottleneck == "h1-r1"
+    assert a.bottleneck == b.bottleneck == "h1->r1"
 
 def test_lab_opposite_directions_do_not_share(lab):
     # Full duplex: h1 -> h3 and h3 -> h1 use different directions of each link.
     a, b = predict(lab, [("h1", "h3"), ("h3", "h1")])
     assert a.rate_mbit == pytest.approx(100) and b.rate_mbit == pytest.approx(100)
+    assert a.bottleneck is None and b.bottleneck is None
 
 
 # --- MODEL: different speeds ---
 
 @pytest.mark.parametrize("src,dst,rate,link", [
-    ("h1", "h3", 20, "r1-h3"),
-    ("h3", "h1", 20, "r1-h3"),
-    ("h1", "h2", 50, "h2-r1"),
-    ("h2", "h3", 20, "r1-h3"),
+    ("h1", "h3", 20, "r1->h3"),
+    ("h3", "h1", 20, "h3->r1"),   # direction shown: traffic goes h3 -> r1
+    ("h1", "h2", 50, "r1->h2"),
+    ("h2", "h3", 20, "r1->h3"),
 ])
 def test_model_single_flow_is_slowest_link(mixed, src, dst, rate, link):
     [p] = predict(mixed, [(src, dst)])
@@ -120,8 +121,18 @@ def test_model_max_min_gives_leftover_to_unconstrained_flow():
         ],
     })
     x, y = predict(t, [("x", "d"), ("y", "d")])
-    assert x.rate_mbit == pytest.approx(10) and x.bottleneck == "x-s"
-    assert y.rate_mbit == pytest.approx(90) and y.bottleneck == "s-d"
+    assert x.rate_mbit == pytest.approx(10) and x.bottleneck == "x->s"
+    assert y.rate_mbit == pytest.approx(90) and y.bottleneck == "s->d"
+
+
+# --- Path display: switch hop vs router hop ---
+
+def test_same_subnet_path_goes_through_switch_only(lab):
+    assert lab.describe_path(lab.path("h1", "h2")) == "h1 -> r1 (switch) -> h2"
+
+def test_other_subnet_path_goes_through_router(lab):
+    assert lab.describe_path(lab.path("h1", "h3")) == "h1 -> r1 (router) -> h3"
+    assert lab.describe_path(lab.path("h3", "h2")) == "h3 -> r1 (router) -> h2"
 
 
 # --- Spec consistency and input parsing ---

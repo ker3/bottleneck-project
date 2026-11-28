@@ -1,6 +1,5 @@
 #!/bin/bash
-# Return the lab to its known-good state by rebuilding it from scratch.
-# A full rebuild takes about a second and can't miss a leftover change.
+# Return the lab to its original state by rebuilding it from scratch.
 set -e
 cd "$(dirname "$0")"
 ./teardown.sh

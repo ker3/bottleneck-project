@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Where's the bottleneck? Predict it, measure it, and explain any gap.
-
+"""  
   python3 bottleneck.py predict --flow h1:h3                 # no root needed
   sudo python3 bottleneck.py check                           # live network vs spec
   sudo python3 bottleneck.py run --flow h1:h3 --flow h2:h3   # predict + measure + compare
@@ -22,15 +21,19 @@ from lab.topology import Topology, predict, parse_flow
 TOLERANCE = 0.85
 
 
-def print_prediction(p):
-    print(f"Flow {p.src} -> {p.dst}   path: {' -> '.join(p.path)}")
-    shared = f", shared by {p.shared_by} flows" if p.shared_by > 1 else ""
-    print(f"  predicted {p.rate_mbit:6.1f} Mbit   bottleneck: {p.bottleneck}{shared}")
+def print_prediction(topo, p):
+    print(f"Flow {p.src} -> {p.dst}   path: {topo.describe_path(p.path)}")
+    if p.bottleneck is None:
+        where = "none (all links on the path are equal)"
+    else:
+        shared = f", shared by {p.shared_by} flows" if p.shared_by > 1 else ""
+        where = f"{p.bottleneck}{shared}"
+    print(f"  predicted {p.rate_mbit:6.1f} Mbit   bottleneck: {where}")
 
 
 def cmd_predict(topo, args):
     for p in predict(topo, args.flows):
-        print_prediction(p)
+        print_prediction(topo, p)
     return 0
 
 
@@ -49,6 +52,7 @@ def cmd_check(topo, args):
 def cmd_run(topo, args):
     from lab import system
     from lab.measure import measure
+    from lab.verdict import judge
 
     preds = predict(topo, args.flows)
     drift = system.drift_check(topo)
@@ -57,15 +61,20 @@ def cmd_run(topo, args):
     after = system.drop_counters(topo)
     drops = {k: after[k] - before[k] for k in after}
 
+    verdict = judge(preds, results, args.tolerance)
     report, failed = [], False
-    for p, m in zip(preds, results):
-        ratio = m["median"] / p.rate_mbit if p.rate_mbit else 0.0
-        ok = ratio >= args.tolerance
+    for p, m, v in zip(preds, results, verdict["flows"]):
+        ratio, ok = v["ratio"], v["ok"]
         failed |= not ok
-        print_prediction(p)
-        runs = ", ".join(f"{v:.1f}" for v in m["runs"])
+        print_prediction(topo, p)
+        runs = ", ".join(f"{x:.1f}" for x in m["runs"])
         print(f"  measured  {m['median']:6.1f} Mbit   (median of {runs})")
-        print(f"  ratio     {ratio:6.2f}        {'PASS' if ok else 'FAIL'}")
+        if v["basis"] == "shared link":
+            note = "  uneven share (TCP does not split evenly; not a fault)" if v["uneven"] else ""
+            print(f"  ratio     {ratio:6.2f}        judged with the shared link: "
+                  f"{'PASS' if ok else 'FAIL'}{note}")
+        else:
+            print(f"  ratio     {ratio:6.2f}        {'PASS' if ok else 'FAIL'}")
         for e in m["errors"]:
             print(f"  iperf3 error: {e}")
 
@@ -88,13 +97,18 @@ def cmd_run(topo, args):
         report.append({
             "src": p.src, "dst": p.dst, "path": p.path,
             "predicted_mbit": p.rate_mbit, "bottleneck": p.bottleneck, "shared_by": p.shared_by,
-            "measured_mbit": round(m["median"], 2), "runs_mbit": [round(v, 2) for v in m["runs"]],
-            "ratio": round(ratio, 3), "result": "PASS" if ok else "FAIL",
+            "measured_mbit": round(m["median"], 2), "runs_mbit": [round(x, 2) for x in m["runs"]],
+            "ratio": ratio, "result": "PASS" if ok else "FAIL",
+            "judged_by": v["basis"], "uneven_share": v["uneven"],
             "errors": m["errors"],
             "suspects": [vars(i) for i in suspects],
             "egress_drops": {f"{ns}/{iface}": drops[(ns, iface)] for ns, iface in egress},
         })
 
+    for g in verdict["shared"]:
+        print(f"Shared bottleneck {g['link']}: {g['flows']} flows, total {g['total_mbit']:.1f} "
+              f"of {g['capacity_mbit']:g} Mbit (ratio {g['ratio']:.2f}) "
+              f"{'PASS: link is full' if g['ok'] else 'FAIL: link carries less than it should'}")
     if drift and not failed:
         print(f"Note: {len(drift)} drift issue(s) elsewhere in the network; run `check`.")
     print("RESULT:", "FAIL" if failed else "PASS")
@@ -103,7 +117,8 @@ def cmd_run(topo, args):
         with open(args.json_out, "w") as f:
             json.dump({"label": args.label, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
                        "duration_s": args.duration, "repeat": args.repeat,
-                       "tolerance": args.tolerance, "flows": report}, f, indent=2)
+                       "tolerance": args.tolerance, "flows": report,
+                       "shared_links": verdict["shared"]}, f, indent=2)
     return 1 if failed else 0
 
 
