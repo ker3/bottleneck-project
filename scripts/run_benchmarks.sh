@@ -1,15 +1,17 @@
 #!/bin/bash
 # Reproducible benchmark: every scenario from a freshly built lab.
-# Writes one JSON per scenario to results/, then results/RESULTS.md.
+# Writes one JSON per scenario to results/latest/, then results/latest/RESULTS.md.
+# Earlier runs saved in other results/ folders are left untouched.
 # Run: sudo ./scripts/run_benchmarks.sh
 cd "$(dirname "$0")/.."
-mkdir -p results
-rm -f results/*.json
+OUT=results/latest
+mkdir -p "$OUT"
+rm -f "$OUT"/*.json
 
 scenario() {   # scenario <label> <bottleneck.py run args...>
   local label=$1; shift
   echo "=== $label ==="
-  python3 bottleneck.py run "$@" --label "$label" --json-out "results/$label.json"
+  python3 bottleneck.py run "$@" --label "$label" --json-out "$OUT/$label.json"
 }
 
 ./clear_fault.sh >/dev/null
@@ -37,5 +39,6 @@ else
 fi
 ./clear_fault.sh >/dev/null
 
-python3 scripts/make_table.py results/*.json > results/RESULTS.md
-echo; cat results/RESULTS.md
+python3 scripts/make_table.py "$OUT"/*.json > "$OUT/RESULTS.md"
+if [ -n "$SUDO_USER" ]; then chown -R "$SUDO_USER": results; fi
+echo; cat "$OUT/RESULTS.md"

@@ -16,6 +16,7 @@
 #
 # Run: sudo ./setup.sh
 set -e
+"$(dirname "$0")/teardown.sh" >/dev/null   # start clean, so setup can be rerun safely
 
 # Create a cable (veth pair) between two namespaces and bring both ends up.
 # A veth link only carries traffic when BOTH ends are up, like a real cable.

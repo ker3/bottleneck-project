@@ -10,6 +10,8 @@
 # Timeline (printed as it happens, with times):
 #   1. healthy, no traffic
 #   2. fan-in: h1 and h2 both send to h3 (expect drops on r1-h3)
+#   (each fault is repaired in place, not by rebuilding the lab,
+#    so the monitor only sees the faults themselves)
 #   3. r1-h3 slowed to 10 Mbit + traffic (expect drops on r1-h3)
 #   4. packet loss on r1-h3 + traffic (expect drops on r1-h3; needs netem)
 #   5. cable r1-h3 down (expect ERROR on r1-h3 and h3-eth0)
@@ -42,16 +44,18 @@ stamp "2. fan-in: h1 + h2 -> h3";               traffic 15 h1 h2
 stamp "   fan-in over";                          sleep 5
 ./inject_fault.sh degrade >/dev/null
 stamp "3. r1-h3 slowed to 10 Mbit, h1 -> h3";   traffic 15 h1
-./clear_fault.sh >/dev/null
-stamp "   slowdown removed (lab rebuilt)";       sleep 5
+./inject_fault.sh repair >/dev/null
+stamp "   slowdown repaired";                    sleep 5
 if ./inject_fault.sh loss >/dev/null 2>&1; then
   stamp "4. packet loss on r1-h3, h1 -> h3";    traffic 15 h1
-  ./clear_fault.sh >/dev/null
-  stamp "   loss removed (lab rebuilt)";         sleep 5
+  ./inject_fault.sh repair >/dev/null
+  stamp "   loss repaired";                      sleep 5
 else
   stamp "4. packet loss: SKIPPED (netem not available)"
 fi
 stamp "5. cable r1-h3 down";  ./inject_fault.sh down >/dev/null; sleep 10
-./clear_fault.sh >/dev/null
+./inject_fault.sh repair >/dev/null
 stamp "6. repaired, healthy";                    sleep 10
 stamp "done: log is in logs/health.log ($(wc -l < logs/health.log) lines)"
+# The monitor ran as root; hand the logs back to the user who ran sudo.
+if [ -n "$SUDO_USER" ]; then chown -R "$SUDO_USER": logs; fi
