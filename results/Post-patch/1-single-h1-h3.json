@@ -1,0 +1,38 @@
+{
+  "label": "1-single-h1-h3",
+  "time": "2026-11-28 15:11:41",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 100.0,
+      "bottleneck": null,
+      "shared_by": 1,
+      "measured_mbit": 95.28,
+      "runs_mbit": [
+        95.28,
+        95.27,
+        95.31
+      ],
+      "ratio": 0.953,
+      "result": "PASS",
+      "judged_by": "flow",
+      "uneven_share": false,
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 0
+      }
+    }
+  ],
+  "shared_links": []
+}

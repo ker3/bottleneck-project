@@ -1,0 +1,61 @@
+{
+  "label": "4-shared-source-link",
+  "time": "2026-11-28 14:07:57",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "h1-r1",
+      "shared_by": 2,
+      "measured_mbit": 47.79,
+      "runs_mbit": [
+        47.79,
+        47.8,
+        35.7
+      ],
+      "ratio": 0.956,
+      "result": "PASS",
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 0
+      }
+    },
+    {
+      "src": "h1",
+      "dst": "h2",
+      "path": [
+        "h1",
+        "r1",
+        "h2"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "h1-r1",
+      "shared_by": 2,
+      "measured_mbit": 47.5,
+      "runs_mbit": [
+        47.49,
+        47.5,
+        58.48
+      ],
+      "ratio": 0.95,
+      "result": "PASS",
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h2": 0
+      }
+    }
+  ]
+}

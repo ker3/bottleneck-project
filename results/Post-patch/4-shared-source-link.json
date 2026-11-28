@@ -1,0 +1,75 @@
+{
+  "label": "4-shared-source-link",
+  "time": "2026-11-28 15:13:17",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "h1->r1",
+      "shared_by": 2,
+      "measured_mbit": 46.87,
+      "runs_mbit": [
+        46.87,
+        44.04,
+        47.27
+      ],
+      "ratio": 0.937,
+      "result": "PASS",
+      "judged_by": "shared link",
+      "uneven_share": false,
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 0
+      }
+    },
+    {
+      "src": "h1",
+      "dst": "h2",
+      "path": [
+        "h1",
+        "r1",
+        "h2"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "h1->r1",
+      "shared_by": 2,
+      "measured_mbit": 48.33,
+      "runs_mbit": [
+        48.33,
+        50.94,
+        48.21
+      ],
+      "ratio": 0.967,
+      "result": "PASS",
+      "judged_by": "shared link",
+      "uneven_share": false,
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h2": 0
+      }
+    }
+  ],
+  "shared_links": [
+    {
+      "link": "h1->r1",
+      "flows": 2,
+      "capacity_mbit": 100,
+      "total_mbit": 95.2,
+      "ratio": 0.952,
+      "ok": true
+    }
+  ]
+}

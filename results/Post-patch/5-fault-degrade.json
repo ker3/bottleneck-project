@@ -1,0 +1,44 @@
+{
+  "label": "5-fault-degrade",
+  "time": "2026-11-28 15:13:50",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 100.0,
+      "bottleneck": null,
+      "shared_by": 1,
+      "measured_mbit": 9.55,
+      "runs_mbit": [
+        9.55,
+        9.56,
+        9.55
+      ],
+      "ratio": 0.096,
+      "result": "FAIL",
+      "judged_by": "flow",
+      "uneven_share": false,
+      "errors": [],
+      "suspects": [
+        {
+          "link": "r1-h3",
+          "where": "r1/r1-h3",
+          "problem": "rate 10 Mbit, spec says 100"
+        }
+      ],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 99
+      }
+    }
+  ],
+  "shared_links": []
+}

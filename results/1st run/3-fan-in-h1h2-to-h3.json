@@ -1,0 +1,61 @@
+{
+  "label": "3-fan-in-h1h2-to-h3",
+  "time": "2026-11-28 14:07:25",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "r1-h3",
+      "shared_by": 2,
+      "measured_mbit": 24.61,
+      "runs_mbit": [
+        59.85,
+        24.61,
+        17.51
+      ],
+      "ratio": 0.492,
+      "result": "FAIL",
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 18
+      }
+    },
+    {
+      "src": "h2",
+      "dst": "h3",
+      "path": [
+        "h2",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "r1-h3",
+      "shared_by": 2,
+      "measured_mbit": 70.58,
+      "runs_mbit": [
+        35.56,
+        70.58,
+        77.57
+      ],
+      "ratio": 1.412,
+      "result": "PASS",
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h2/h2-eth0": 0,
+        "r1/r1-h3": 18
+      }
+    }
+  ]
+}

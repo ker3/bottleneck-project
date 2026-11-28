@@ -1,0 +1,75 @@
+{
+  "label": "3-fan-in-h1h2-to-h3",
+  "time": "2026-11-28 15:12:45",
+  "duration_s": 10,
+  "repeat": 3,
+  "tolerance": 0.85,
+  "flows": [
+    {
+      "src": "h1",
+      "dst": "h3",
+      "path": [
+        "h1",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "r1->h3",
+      "shared_by": 2,
+      "measured_mbit": 67.3,
+      "runs_mbit": [
+        61.06,
+        67.3,
+        68.07
+      ],
+      "ratio": 1.346,
+      "result": "PASS",
+      "judged_by": "shared link",
+      "uneven_share": true,
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h1/h1-eth0": 0,
+        "r1/r1-h3": 13
+      }
+    },
+    {
+      "src": "h2",
+      "dst": "h3",
+      "path": [
+        "h2",
+        "r1",
+        "h3"
+      ],
+      "predicted_mbit": 50.0,
+      "bottleneck": "r1->h3",
+      "shared_by": 2,
+      "measured_mbit": 27.85,
+      "runs_mbit": [
+        34.39,
+        27.85,
+        27.42
+      ],
+      "ratio": 0.557,
+      "result": "PASS",
+      "judged_by": "shared link",
+      "uneven_share": true,
+      "errors": [],
+      "suspects": [],
+      "egress_drops": {
+        "h2/h2-eth0": 0,
+        "r1/r1-h3": 13
+      }
+    }
+  ],
+  "shared_links": [
+    {
+      "link": "r1->h3",
+      "flows": 2,
+      "capacity_mbit": 100,
+      "total_mbit": 95.44,
+      "ratio": 0.954,
+      "ok": true
+    }
+  ]
+}
